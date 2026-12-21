@@ -267,16 +267,29 @@ func TestSSHShellPersistsOnNodesOnly(t *testing.T) {
 	if len(calls) != 3 {
 		t.Fatalf("ssh calls = %d", len(calls))
 	}
-	if last := calls[0].Args[len(calls[0].Args)-1]; last != remote.ShellCommand(remote.PersistentSession) {
+	if last := calls[0].Args[len(calls[0].Args)-1]; last != remote.ShellCommand(remote.PersistentSession(true)) {
 		t.Fatalf("bare shell does not attach the persistent session: %s", last)
 	}
 	if calls[0].Timeout < 30*24*time.Hour {
 		t.Fatalf("an interactive session is cut after %s", calls[0].Timeout)
 	}
 	for _, c := range calls[1:] {
-		if strings.Contains(strings.Join(c.Args, " "), remote.ShellCommand(remote.PersistentSession)) {
+		if strings.Contains(strings.Join(c.Args, " "), remote.ShellCommand(remote.PersistentSession(true))) {
 			t.Fatalf("command or container session wrapped in tmux: %v", c.Args)
 		}
+	}
+}
+
+func TestSSHMouseOffInAppleTerminal(t *testing.T) {
+	h := newHarness(t)
+	h.env["TERM_PROGRAM"] = "Apple_Terminal"
+	h.runner.handler = tailscaleHandler(func(execx.Cmd) (string, int, error) { return "", 0, nil })
+	if code := h.run("ssh", "fw"); code != exitOK {
+		t.Fatalf("code %d %s", code, h.errb)
+	}
+	calls := h.runner.sshCalls()
+	if last := calls[0].Args[len(calls[0].Args)-1]; last != remote.ShellCommand(remote.PersistentSession(false)) {
+		t.Fatalf("tmux mouse left on in Apple Terminal: %s", last)
 	}
 }
 

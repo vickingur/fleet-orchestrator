@@ -310,7 +310,7 @@ func (a *App) cmdSSH(ctx context.Context, args []string) error {
 		}
 	} else {
 		if script == "" {
-			script = remote.PersistentSession
+			script = remote.PersistentSession(remote.MouseFor(a.Getenv("TERM_PROGRAM")))
 		}
 		c = execx.Cmd{Name: "ssh", Args: a.sshOptions().InteractiveArgs(t.Node, script)}
 	}

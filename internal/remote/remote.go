@@ -82,7 +82,23 @@ func (o SSHOptions) ExecArgs(n inventory.Node, script string) []string {
 // PersistentSession attaches to the node's "fleet" tmux session, creating it
 // on first use. The session outlives the connection: a dropped link, a closed
 // window or a sleeping laptop leaves it running, and the next attach resumes it.
-const PersistentSession = `exec tmux new-session -A -s fleet \; set-option mouse on`
+// Every attach sets the session's mouse mode, overriding the node's tmux.conf.
+// With mouse on, tmux owns drag selection and hands the text to the local
+// clipboard over OSC 52, so it is off for a terminal that drops OSC 52.
+func PersistentSession(mouse bool) string {
+	mode := "off"
+	if mouse {
+		mode = "on"
+	}
+	return `exec tmux new-session -A -s fleet \; set-option mouse ` + mode
+}
+
+// MouseFor reports whether tmux mouse mode suits the local terminal named by
+// TERM_PROGRAM. Apple Terminal ignores OSC 52: a tmux drag selection would
+// clear on release without reaching the clipboard.
+func MouseFor(termProgram string) bool {
+	return termProgram != "Apple_Terminal"
+}
 
 // InteractiveArgs returns ssh arguments for an interactive session that runs
 // script on the node.
