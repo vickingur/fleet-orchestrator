@@ -142,23 +142,39 @@ func TestInteractiveArgs(t *testing.T) {
 }
 
 func TestPersistentSessionAttachesFleetTmux(t *testing.T) {
-	bin := t.TempDir()
-	log := filepath.Join(bin, "args")
-	tmux := "#!/bin/sh\nfor a; do printf '%s\\n' \"$a\"; done > " + log + "\n"
-	if err := os.WriteFile(filepath.Join(bin, "tmux"), []byte(tmux), 0o755); err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		mouse bool
+		mode  string
+	}{{true, "on"}, {false, "off"}} {
+		bin := t.TempDir()
+		log := filepath.Join(bin, "args")
+		tmux := "#!/bin/sh\nfor a; do printf '%s\\n' \"$a\"; done > " + log + "\n"
+		if err := os.WriteFile(filepath.Join(bin, "tmux"), []byte(tmux), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command("sh", "-c", ShellCommand(PersistentSession(tc.mouse)))
+		cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+		got, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if want := "new-session\n-A\n-s\nfleet\n;\nset-option\nmouse\n" + tc.mode + "\n"; string(got) != want {
+			t.Fatalf("tmux got %q, want %q", got, want)
+		}
 	}
-	cmd := exec.Command("sh", "-c", ShellCommand(PersistentSession))
-	cmd.Env = append(os.Environ(), "PATH="+bin+":"+os.Getenv("PATH"))
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
+}
+
+func TestMouseOffForAppleTerminal(t *testing.T) {
+	if MouseFor("Apple_Terminal") {
+		t.Fatal("Apple Terminal drops OSC 52; tmux mouse mode loses drag selections")
 	}
-	got, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := "new-session\n-A\n-s\nfleet\n;\nset-option\nmouse\non\n"; string(got) != want {
-		t.Fatalf("tmux got %q, want %q", got, want)
+	for _, p := range []string{"", "iTerm.app", "ghostty", "tmux"} {
+		if !MouseFor(p) {
+			t.Fatalf("mouse off for %q", p)
+		}
 	}
 }
 
